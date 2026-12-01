@@ -1,5 +1,7 @@
 # Tenant API integration roadmap
 
+**Update, 1 December 2026:** the separate branch staff portal now routes every role except `tenant_owner` to `/staff`. The five supplied Figma screens, order operations, branch menu availability and all six rider delivery operations are implemented. Source coverage is now **111 of 116 tenant operations**; the five unused Business/Branding alternatives remain covered by equivalent Store Settings functionality. Menu controls follow server permissions. See [the branch staff implementation notes](tenant-integration-implementation.md#branch-staff-portal--1-december-2026). The audit snapshots below describe the earlier state.
+
 Reviewed on 26 November 2026 against the supplied tenant integration guide, the [live tenant Swagger reference](https://api.dev.bakemyapp.appstopworkforce.com/docs/tenant/), and frontend source at commit `7b2c611`.
 
 The original audit identified account activation and recovery, real Overview and Analytics data, rider deliveries, loyalty management, and customer support as the largest gaps.

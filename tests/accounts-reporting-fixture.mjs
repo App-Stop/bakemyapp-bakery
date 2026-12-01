@@ -20,6 +20,12 @@ export function createAccountsReportingFixture() {
       setSession(true, role); send({ accessToken: 'test-token', user: fixture.user(role) }, 201); return true
     },
     protected({ path, method, body, role, url, send }) {
+      if (path === 'deliveries' || path === 'deliveries/summary') {
+        assert.equal(role, 'rider')
+        if (path === 'deliveries/summary') send({ available: 0, mine: 0 })
+        else send([], 200, { pagination: { currentPage: 1, itemsPerPage: 10, totalPages: 1, totalItems: 0 } })
+        return true
+      }
       if (path === 'me') {
         if (method === 'PATCH') {
           assert.deepEqual(Object.keys(body), ['name'])

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 export async function runAccountsReportingChecks({ click, fill, wait, text, evaluate, cdp, capture, awaitRequest, requests, failures, browserErrors, fixture, origin }) {
   const navigate = async (path) => { await cdp('Page.navigate', { url: origin + path }) }
-  const logout = async () => { await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button').click()`); await click('Sign out'); await wait(text('Welcome back')) }
+  const logout = async () => { await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button')?.click()`); await click('Sign out'); await wait(text('Welcome back')) }
   const select = async (label, value) => { await evaluate(`(()=>{const e=document.querySelector('select[aria-label="${label}"]');e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`); await new Promise((resolve) => setTimeout(resolve, 80)) }
   const account = async (token, name = '') => {
     await navigate('/accept-invite?token=' + token); await wait(text('Accept your invitation'))
@@ -35,6 +35,8 @@ export async function runAccountsReportingChecks({ click, fill, wait, text, eval
   assert.equal(requests.slice(publicStart).some((r) => r.path === 'auth/refresh'), false, 'Public token routes must skip session restoration')
   await fill('name', 'New Bakery Owner'); await fill('password', 'a secure bakery passphrase 9'); await fill('confirmation', 'a secure bakery passphrase 9'); await click('Accept invitation')
   await wait('!!document.querySelector("#dashboard-sidebar")'); assert.equal(await evaluate('location.pathname + location.search'), '/')
+  await navigate('/staff'); await wait('!!document.querySelector("#dashboard-sidebar")')
+  assert.equal(await evaluate('location.pathname'), '/', 'A restored owner session leaves the staff portal')
   assert.equal(await evaluate('document.querySelector("#dashboard-sidebar").textContent.includes("New Bakery Owner")'), true)
 
   await click('Overview', 'nav button'); await wait(text('Rs 6,543.21')); await wait(text('updated business details')); await wait(text('custom.future_action'))
@@ -89,17 +91,24 @@ export async function runAccountsReportingChecks({ click, fill, wait, text, eval
   await logout()
 
   const managerStart = requests.length
-  await account('manager-invite'); await wait('!!document.querySelector("#dashboard-sidebar")'); await click('Overview', 'nav button'); await wait(text('Rs 6,543.21'))
-  assert.equal(requests.slice(managerStart).some((r) => r.path === 'audit-logs'), false)
+  await account('manager-invite'); await wait('!!document.querySelector("[data-portal=staff]")'); await wait(text('Order #1042'))
+  assert.equal(await evaluate('location.pathname'), '/staff', 'Managers land in the staff portal after accepting an invitation')
+  assert.equal(requests.slice(managerStart).some((r) => /^(overview|analytics|audit-logs)$/.test(r.path)), false)
   assert.equal(await evaluate(text('Operational Audit Timeline')), false)
-  await click('Analytics', 'nav button'); await wait(text('Live Croissant')); await logout()
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders', 'Menu']); await logout()
   const branchStart = requests.length
-  await account('branch-invite'); await wait(text('Clifton'))
-  assert.deepEqual(await evaluate('[...document.querySelectorAll("#dashboard-sidebar nav button")].map(e=>e.textContent.trim())'), ['Orders'])
+  await account('branch-invite'); await wait(text('Order #1042'))
+  assert.equal(await evaluate('location.pathname + location.search'), '/staff')
+  await navigate('/'); await wait('!!document.querySelector("[data-portal=staff]")')
+  assert.equal(await evaluate('location.pathname'), '/staff', 'Restored branch staff sessions leave the owner URL')
+  await evaluate("history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate'))")
+  assert.equal(await evaluate('location.pathname'), '/staff', 'History navigation enforces the role boundary')
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders'])
   assert.equal(requests.slice(branchStart).some((r) => /^(overview|analytics|audit-logs|branding|store|notification-preferences)$/.test(r.path)), false)
   await logout()
   const riderStart = requests.length
-  await account('rider-invite'); await wait(text('Riders use the separate Deliveries portal.'))
+  await account('rider-invite'); await wait(text('Available')); await wait('!!document.querySelector("[data-portal=staff]")')
+  assert.equal(await evaluate('location.pathname + location.search'), '/staff', 'Riders also land in the staff portal')
   assert.equal(requests.slice(riderStart).some((r) => /^(orders|branches|overview|analytics|store|branding)/.test(r.path)), false)
   await click('Sign out'); await wait(text('Welcome back'))
   assert.equal(await evaluate('JSON.stringify({...localStorage}).includes("test-token")'), false)

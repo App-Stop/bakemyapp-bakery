@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 export async function runEngagementChecks({ click, fill, wait, text, evaluate, cdp, capture, awaitRequest, requests, failures, browserErrors, fixture }) {
   const textarea = async (name, value) => { await wait(`document.querySelector('textarea[name="${name}"]')?.matches(':enabled')`); await evaluate(`(()=>{const input=document.querySelector('textarea[name="${name}"]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));})()`) }
   const select = async (label, value) => { await evaluate(`(()=>{const select=document.querySelector('select[aria-label="${label}"]');select.value=${JSON.stringify(value)};select.dispatchEvent(new Event('change',{bubbles:true}));})()`) }
-  const login = async (email) => { await fill('email', email); await fill('password', 'long-test-password'); await click('Sign in'); await wait('!!document.querySelector("#dashboard-sidebar")') }
-  const logout = async () => { await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button').click()`); await click('Sign out'); await wait(text('Welcome back')) }
+  const login = async (email) => { await fill('email', email); await fill('password', 'long-test-password'); await click('Sign in'); await wait('!!document.querySelector("#dashboard-sidebar, [data-portal=staff]")') }
+  const logout = async () => { await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button')?.click()`); await click('Sign out'); await wait(text('Welcome back')) }
   const mobile = async (name) => { await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await capture(name); assert.equal(await evaluate('document.querySelector("main").scrollWidth <= document.querySelector("main").clientWidth'), true); await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }) }
   await login('owner@example.test')
   await click('Bakery setup', '#dashboard-sidebar nav button'); await wait(text('60%')); assert.equal(await evaluate(text('Unavailable future setup')), false)
@@ -54,11 +54,11 @@ export async function runEngagementChecks({ click, fill, wait, text, evaluate, c
   console.log('PASS Live chat history/incremental messages, deduplication, sending, token renewal, long-lived streams, reconnect/rate-limit recovery and cleanup')
   await logout()
   const managerStart = requests.length
-  await login('manager@example.test'); assert.equal(await evaluate('[...document.querySelectorAll("#dashboard-sidebar nav button")].some(e=>["Loyalty","Your plan"].includes(e.textContent.trim()))'), false)
-  await click('Bakery setup', '#dashboard-sidebar nav button'); await wait(text('Setup complete')); await click('Support', '#dashboard-sidebar nav button'); await wait(text('Support requests')); await click('FAQs'); await wait(text('When can I collect my order?'))
-  await click('Customers', '#dashboard-sidebar nav button'); await click('Ayesha Khan'); assert.equal(await evaluate('[...document.querySelectorAll("button")].some(e=>e.textContent.trim()==="Add wallet credit")'), false); await click('Close dialog'); assert.equal(requests.slice(managerStart).some((request) => /^(loyalty|plan)/.test(request.path)), false); await logout()
+  await login('manager@example.test'); assert.equal(await evaluate('location.pathname'), '/staff')
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders', 'Menu'])
+  assert.equal(requests.slice(managerStart).some((request) => /^(setup|support|loyalty|plan|customers)/.test(request.path)), false); await logout()
   const branchStart = requests.length
-  await login('branch@example.test'); await wait(text('#1042')); assert.deepEqual(await evaluate('[...document.querySelectorAll("#dashboard-sidebar nav button")].map(e=>e.textContent.trim())'), ['Orders']); assert.equal(requests.slice(branchStart).some((request) => /^(setup|plan|support|loyalty)/.test(request.path)), false)
+  await login('branch@example.test'); assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders']); assert.equal(requests.slice(branchStart).some((request) => /^(setup|plan|support|loyalty)/.test(request.path)), false)
   assert.deepEqual(failures, []); assert.deepEqual(browserErrors, [])
   console.log('PASS Owner/manager/branch-staff permissions and mobile layouts for every new screen')
 }

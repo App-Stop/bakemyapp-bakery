@@ -2,6 +2,7 @@ import { readableTextOn } from './lib/color'
 import { useOnboardingState } from './onboarding/useOnboardingState'
 import { DashboardScreen } from './dashboard/DashboardScreen'
 import { TenantSession } from './dashboard/TenantSession'
+import { StaffPortal } from './dashboard/staff/StaffPortal'
 
 function App() {
   const [state, actions] = useOnboardingState({ dashboard: true })
@@ -14,7 +15,7 @@ function App() {
 
   return (
     <div className="brand-scope h-full w-full" style={brandVars}>
-      <TenantSession>
+      <TenantSession staffPortal={<StaffPortal />}>
         <DashboardScreen state={state} actions={actions} />
       </TenantSession>
     </div>

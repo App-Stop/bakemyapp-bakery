@@ -1,7 +1,7 @@
 ﻿import assert from 'node:assert/strict'
 export async function runCommerceChecks({ click, fill, wait, text, evaluate, cdp, capture, awaitRequest, requests, failures, browserErrors, fixture }) {
   const select = async (label, value) => { await evaluate(`(()=>{const e=[...document.querySelectorAll('label')].find(e=>e.textContent.startsWith(${JSON.stringify(label)})).querySelector('select');e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`); await new Promise((resolve) => setTimeout(resolve, 80)) }
-  const login = async (email) => { await fill('email', email); await fill('password', 'long-test-password'); await click('Sign in'); await wait('!!document.querySelector("#dashboard-sidebar")') }
+  const login = async (email) => { await fill('email', email); await fill('password', 'long-test-password'); await click('Sign in'); await wait('!!document.querySelector("#dashboard-sidebar, [data-portal=staff]")') }
   const logout = async () => { await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button').click()`); await click('Sign out'); await wait(text('Welcome back')) }
   await login('owner@example.test')
   await click('Customers', 'nav button'); await wait(text('Ayesha Khan')); await capture('customers-desktop')
@@ -41,9 +41,10 @@ export async function runCommerceChecks({ click, fill, wait, text, evaluate, cdp
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await capture('pricing-mobile')
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }); await logout()
   const managerStart = requests.length
-  await login('manager@example.test'); await click('Settings', 'nav button'); await wait(text('Only the owner can change store information.')); assert.equal(await evaluate('document.querySelector("input[name=name]").matches(":disabled")'), true); assert.equal(await evaluate('!!document.querySelector("#order-settings")'), false)
-  await click('Tuesday open'); await click('Save Changes'); await wait(text('Settings saved.')); await click('Pricing', 'nav button'); await wait(text('Quantity Discounts')); assert.equal(await evaluate('document.body.innerText.includes("Pricing Rules")'), false); assert.equal(await evaluate('document.body.innerText.includes("Promo Codes")'), false)
-  assert.equal(requests.slice(managerStart).some((r) => /^(pricing|promo-codes|order-settings)/.test(r.path)), false)
+  await login('manager@example.test'); assert.equal(await evaluate('location.pathname'), '/staff')
+  assert.equal(await evaluate('!!document.querySelector("#dashboard-sidebar, #order-settings")'), false)
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders', 'Menu'])
+  assert.equal(requests.slice(managerStart).some((r) => /^(pricing|promo-codes|order-settings|store|hours|discounts)/.test(r.path)), false)
   assert.deepEqual(failures, []); assert.deepEqual(browserErrors, [])
   console.log('PASS Commerce: customer details/search/sort/pagination, changed-only settings, partial failure recovery, money conversion, full-week hours, password rotation, pricing, promo creation/edit, quantity discounts, manager restrictions and responsive screenshots')
 }

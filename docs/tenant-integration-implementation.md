@@ -4,6 +4,18 @@ Implemented against the tenant integration guide supplied with this task and the
 
 Stripe examples in the snapshot use `YOUR_STRIPE_SECRET_KEY` and `YOUR_STRIPE_PUBLISHABLE_KEY` placeholders. Preserve these placeholders when updating the snapshot; do not copy credential-shaped examples from Swagger into the repository.
 
+## Branch staff portal — 1 December 2026
+
+Only `tenant_owner` enters the owner dashboard. Managers, branch staff, riders and any additional roles enter `/staff` after login, invitation acceptance and session restoration. History navigation also enforces this boundary. `/staff/menu` opens menu availability for accounts with `menu:view`. The portal implements Figma nodes `3166:13212`, `3166:13679`, `3166:13901`, `3166:14123` and `3166:13434` in the BakeMyApp file, with local SVG assets and existing identical catalog assets reused. API-supplied product images, customer information, prices, timestamps and counts remain dynamic.
+
+The live Swagger was checked again on 1 December 2026. Orders use `GET /orders`, `/orders/summary`, `/orders/:id` and `POST /orders/:id/status`; buttons follow `nextStatuses`. Counts for Pickup, Delivery and Completed come from filtered server pagination totals, rather than the currently displayed page. Lists and open details poll every 20 seconds while visible, handle errors with retry controls, and refresh after competing changes. Cash completion has an explicit collection confirmation.
+
+Managers without an assigned branch select among active branches using the Filter menu; the first active branch is the default. Branch-staff order requests omit `branchId`, retaining backend branch enforcement. Menu stock uses `GET /menu/categories`, paginated `GET /menu/products?status=all`, `GET /menu/products/:id` and `PUT /menu/products/:id/branches`. Product lists omit the branch filter so unavailable products remain visible. A fresh detail read before each save preserves every other branch's exceptions. Globally disabled products cannot be reactivated through this portal. Menu reads require `menu:view`; availability writes require `menu:edit`. The documented branch-staff defaults do not include menu access, so these controls depend on the permissions returned by the backend.
+
+Riders use all six delivery operations: `GET /deliveries`, `/deliveries/summary`, `/deliveries/:id`; `POST /deliveries/:id/pickup`, `/delivered` and `/release`. Riders never request Orders or Menu. The screen shows the backend's `amountDue`, accepts a required hand-back reason, confirms cash collection, and refreshes after a competing claim. Delivery items follow the separate rider schema, including string add-ons and omitted line prices. Accounts with no applicable permissions retain access to sign-out and see an access message.
+
+Verification uses `npm test`, `npm run lint`, `npm run build`, `npm run test:staff` and the account and owner browser regressions. The staff browser fixture covers all five design states, local asset dimensions, 1440px desktop and 390px mobile layouts, role routing, branch scope, search, pagination, retries, conflicts, stock preservation and rider actions. No authenticated live acceptance or live writes were performed.
+
 ## Running the panel
 
 1. Copy `.env.example` to `.env.local` and set `VITE_API_URL` to the backend origin, without `/v1/tenant`.

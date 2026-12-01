@@ -6,6 +6,10 @@ Run npm ci, copy .env.example to .env.local, then run npm run dev (port 5174). U
 
 The root URL and legacy /app URL both open sign-in directly. Existing /?dashboard links also work. A valid session opens the dashboard automatically. The onboarding setup page and its dashboard links have been removed.
 
+Signed-in owners use `/`; all other roles land in the separate branch staff portal at `/staff`, including after invitation acceptance and session restoration. Role routing also handles browser history and direct links to the other portal. The staff portal follows the five Figma designs: preparing, ready, dispatched and completed orders, plus menu availability at `/staff/menu`. Managers can choose their branch in Filter; branch staff are scoped by the backend. Riders use their branch's available, assigned and completed deliveries in the same portal.
+
+The staff portal uses the existing API client for order lists, details, counts and transitions, branch menu availability, and all six rider delivery operations. Menu visibility requires `menu:view`; stock changes require `menu:edit` and a selected branch. Stock changes preserve other branches' availability. Cash completions require confirmation of collection. Run `npm run test:staff` for the desktop/mobile and role/workflow browser checks; screenshots are saved in `artifacts/staff-*.png`. These checks use local fixtures and do not change live records.
+
 Menu, Branches and Orders now use the tenant API, with dashboard sign-in, in-memory bearer tokens, cookie-based session restoration and automatic refresh. Set VITE_API_URL to the backend origin and open / to sign in. The other dashboard modules retain their prototype behavior. Old menu/branch browser data is not uploaded automatically.
 
 Run npm test for API regression checks and npm run test:browser for local headless Chrome/Edge checks against mock responses. No live records are changed by these tests. See [the integration report](docs/tenant-integration-implementation.md) for endpoint coverage, environment requirements, unsupported UI features, and validation details.

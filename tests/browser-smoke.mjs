@@ -1,5 +1,7 @@
 import { createEngagementFixture } from './engagement-fixture.mjs'
 import { runEngagementChecks } from './engagement-browser.mjs'
+import { createStaffFixture } from './staff-fixture.mjs'
+import { runStaffChecks } from './staff-browser.mjs'
 import { createAccountsReportingFixture } from './accounts-reporting-fixture.mjs'
 import { runAccountsReportingChecks } from './accounts-reporting-browser.mjs'
 import { runSkeletonChecks } from './skeleton-browser.mjs'
@@ -17,6 +19,8 @@ import { createServer } from 'vite'
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const requests = []
 const failures = []
+const staffCheck = process.argv.includes('--staff')
+const staffFixture = createStaffFixture()
 const designCheck = process.argv.includes('--catalog-design')
 const branchesCheck = process.argv.includes('--branches-design')
 const skeletonCheck = process.argv.includes('--skeletons')
@@ -77,10 +81,11 @@ const backend = httpServer(async (req, res) => {
   try {
     if (skeletonCheck && (req.method === 'GET' || path === 'auth/refresh')) await sleep(900)
     if (accountsCheck && accountsFixture.public({ path, body, headers: req.headers, send, setSession: (active, nextRole) => { signedIn = active; role = nextRole } })) return
-    if (path === 'auth/login') { if (body.password === 'invalid-password') return send({}, 422, { message: 'Check your password.', error: [{ path: 'password', message: 'Check your password.' }] }); signedIn = true; role = body.email.startsWith('branch') ? 'branch_staff' : body.email.startsWith('manager') ? 'tenant_manager' : body.email.startsWith('viewer') ? 'viewer' : 'tenant_owner'; return send({ accessToken: 'test-token' }) }
+    if (path === 'auth/login') { if (body.password === 'invalid-password') return send({}, 422, { message: 'Check your password.', error: [{ path: 'password', message: 'Check your password.' }] }); signedIn = true; role = body.email.startsWith('branch') ? 'branch_staff' : body.email.startsWith('manager') ? 'tenant_manager' : body.email.startsWith('viewer') ? 'viewer' : body.email.startsWith('rider') ? 'rider' : 'tenant_owner'; return send({ accessToken: 'test-token' }) }
     if (path === 'auth/refresh') return send({ accessToken: 'test-token' }, signedIn ? 200 : 401)
     assert.equal(req.headers.authorization, 'Bearer test-token', `${path} must be authenticated`)
     if (path === 'auth/logout') { signedIn = false; return send({}) }
+    if (staffCheck && staffFixture.handle({ path, method: req.method, body, role, url, send })) return
     if (accountsCheck && accountsFixture.protected({ path, method: req.method, body, role, url, send })) return
     if (!commerceCheck && path === 'notification-preferences') { commerceFixture.handle({ path, method: req.method, body, send, role, url }); return }
     if (engagementCheck && engagementFixture.handle({ path, method: req.method, body, role, url, send, res })) return
@@ -232,7 +237,7 @@ try {
   socket.addEventListener('message', (event) => { const data = JSON.parse(event.data); if (data.id) { const task = pending.get(data.id); pending.delete(data.id); if (data.error) task.reject(data.error); else task.resolve(data.result) } else if (data.method === 'Runtime.exceptionThrown') browserErrors.push(data.params.exceptionDetails.text + ' ' + (data.params.exceptionDetails.exception?.description || '')) })
   const cdp = (method, params = {}) => new Promise((resolve, reject) => { const id = ++counter; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })) })
   const evaluate = async (expression) => { const result = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text); return result.result.value }
-  const wait = async (condition, description = condition) => { for (let i = 0; i < 200; i++) { if (await evaluate(`Boolean(${condition})`)) return; await sleep(50) } throw new Error(`Timed out: ${description}\n${await evaluate('document.body.innerText')}`) }
+  const wait = async (condition, description = condition) => { for (let i = 0; i < 200; i++) { if (await evaluate(`Boolean(${condition})`)) return; await sleep(50) } throw new Error(`Timed out: ${description}\n${await evaluate('document.body.innerText')}\nBrowser errors: ${browserErrors.join('\n')}`) }
   const text = (value) => `document.body?.innerText?.includes(${JSON.stringify(value)})`
   const click = async (label, selector = 'button') => { await wait(`[...document.querySelectorAll(${JSON.stringify(selector)})].some(e=>(e.textContent.trim()===${JSON.stringify(label)} || e.getAttribute('aria-label')===${JSON.stringify(label)}) && !e.matches(':disabled'))`, `button ${label}`); await evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>(e.textContent.trim()===${JSON.stringify(label)} || e.getAttribute('aria-label')===${JSON.stringify(label)}) && !e.matches(':disabled')).click()`); await sleep(50) }
   const fill = async (name, value) => { await wait(`document.querySelector('input[name=${JSON.stringify(name)}]')?.matches(':enabled')`, `input ${name}`); await evaluate(`(()=>{const e=document.querySelector('input[name=${JSON.stringify(name)}]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)}); e.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(20) }
@@ -298,13 +303,14 @@ try {
     return
   }
   if (engagementCheck) { await runEngagementChecks({ click, fill, wait, text, evaluate, cdp, capture, awaitRequest, requests, failures, browserErrors, fixture: engagementFixture }); return }
+  if (staffCheck) { await runStaffChecks({ click, fill, wait, text, evaluate, cdp, capture, awaitRequest, requests, failures, browserErrors, fixture: staffFixture, origin }); return }
   if (accountsCheck) { await runAccountsReportingChecks({ click, fill, wait, text, evaluate, cdp, capture, awaitRequest, requests, failures, browserErrors, fixture: accountsFixture, origin }); return }
   if (skeletonCheck) { await runSkeletonChecks({ click, fill, wait, text, evaluate, cdp, capture, failures, browserErrors }); return }
   if (commerceCheck) { await runCommerceChecks({ click, fill, wait, text, evaluate, cdp, capture, awaitRequest, requests, failures, browserErrors, fixture: commerceFixture }); return }
   if (paymentsCheck) {
     const switchState = (label) => evaluate(`document.querySelector('[role=switch][aria-label="${label}"]').getAttribute('aria-checked')`)
-    const signOut = async () => { await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button').click()`); await click('Sign out'); await wait(text('Welcome back')) }
-    const signIn = async (email) => { await fill('email', email); await fill('password', 'long-test-password'); await click('Sign in'); await wait('!!document.querySelector("#dashboard-sidebar")') }
+    const signOut = async () => { await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button')?.click()`); await click('Sign out'); await wait(text('Welcome back')) }
+    const signIn = async (email) => { await fill('email', email); await fill('password', 'long-test-password'); await click('Sign in'); await wait('!!document.querySelector("#dashboard-sidebar, [data-portal=staff]")') }
     await signIn('owner@example.test')
     paymentFailure = { method: 'GET', status: 503, message: 'Payment settings are unavailable. Try again.', persist: true }
     await click('Payments', 'nav button'); await wait(text('Payment settings are unavailable. Try again.')); paymentFailure = null; await click('Try again')
@@ -379,8 +385,8 @@ try {
   }
   if (teamCheck) {
     const select = async (name, value) => { await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(`select[name="${name}"]`)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(50) }
-    const signOut = async () => { await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button').click()`); await click('Sign out'); await wait(text('Welcome back')) }
-    const signIn = async (email) => { await fill('email', email); await fill('password', 'long-test-password'); await click('Sign in'); await wait('!!document.querySelector("#dashboard-sidebar")') }
+    const signOut = async () => { await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button')?.click()`); await click('Sign out'); await wait(text('Welcome back')) }
+    const signIn = async (email) => { await fill('email', email); await fill('password', 'long-test-password'); await click('Sign in'); await wait('!!document.querySelector("#dashboard-sidebar, [data-portal=staff]")') }
     await signIn('owner@example.test'); await click('Team', 'nav button'); await wait(text('Member 1'))
     await capture('team-desktop')
     await click('Next'); await wait(text('Member 9')); assert.equal((await awaitRequest('GET', 'team')).params.page, '2')
@@ -419,12 +425,11 @@ try {
     await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await capture('team-mobile')
     await click('Invite team member'); await capture('team-invite-mobile'); await closeModal()
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
-    await signOut(); await signIn('manager@example.test'); await click('Team', 'nav button'); await click('View Owner'); await wait(text('Team member details')); await wait(text('orders:view'))
-    assert.equal(await evaluate(`[...document.querySelectorAll('[role=dialog] button')].some(e=>e.textContent.trim()==='Edit member')`), false); await closeModal()
-    await click('Invite team member'); assert.equal(await evaluate('document.querySelector("[role=dialog] option[value=tenant_owner]").disabled'), true); await closeModal()
-    await signOut(); await signIn('viewer@example.test'); await wait(text('Team Directory'))
-    assert.equal(await evaluate(`[...document.querySelectorAll('button')].some(e=>e.textContent.trim()==='Invite team member')`), false)
-    await click('View Ali Updated'); await wait(text('orders:view')); assert.equal(await evaluate(`[...document.querySelectorAll('[role=dialog] button')].some(e=>e.textContent.trim()==='Edit member')`), false)
+    await signOut(); const managerStart = requests.length; await signIn('manager@example.test')
+    assert.equal(await evaluate('location.pathname'), '/staff'); assert.equal(await evaluate('!!document.querySelector("#dashboard-sidebar")'), false)
+    assert.equal(requests.slice(managerStart).some((request) => request.path.startsWith('team')), false)
+    await signOut(); const viewerStart = requests.length; await signIn('viewer@example.test'); await wait(text('This account has no staff portal permissions.'))
+    assert.equal(await evaluate('location.pathname'), '/staff'); assert.equal(requests.slice(viewerStart).some((request) => request.path.startsWith('team')), false)
     assert.deepEqual(failures, []); assert.deepEqual(browserErrors, [])
     const operations = new Set(requests.filter((request) => request.path.startsWith('team')).map((request) => `${request.method} ${request.path.replace(/member-\d+/, ':id').replace(/invites\/invite-[^/]+/, 'invites/:id')}`))
     for (const operation of ['GET team', 'GET team/roles', 'GET team/invites', 'POST team/invites', 'DELETE team/invites/:id', 'GET team/:id', 'PATCH team/:id', 'POST team/:id/unlock', 'POST team/:id/revoke-sessions']) assert.ok(operations.has(operation), operation)
@@ -606,8 +611,9 @@ try {
 
   await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button').click()`); await click('Sign out'); await wait(text('Welcome back')); await fill('email', 'branch@example.test'); await fill('password', 'long-test-password')
   const branchStart = requests.length
-  await click('Sign in'); await wait(text('Clifton · Live ticket stream'))
-  assert.deepEqual(await evaluate('[...document.querySelectorAll("#dashboard-sidebar nav button")].map(e=>e.textContent.trim())'), ['Orders'])
+  await click('Sign in'); await wait('!!document.querySelector("[data-portal=staff]")')
+  assert.equal(await evaluate('location.pathname'), '/staff', 'Branch staff login opens the staff URL')
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders'])
   assert.equal(await evaluate('[...document.querySelectorAll("label")].some(e=>e.textContent.trim()==="Branch")'), false)
   assert.equal(requests.slice(branchStart).some((request) => /^(branches|branding|team|plan)/.test(request.path)), false)
   assert.ok(!Object.keys(await evaluate('({...localStorage})')).some((key) => /token|session/i.test(key)))
