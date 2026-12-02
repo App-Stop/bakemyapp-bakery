@@ -42,6 +42,7 @@ export function createEngagementFixture() {
         if (fixture.streamFailure) { const status = fixture.streamFailure; fixture.streamFailure = null; send({}, status, { message: status === 429 ? 'Too many live connections. Try reconnecting later.' : 'Token expired' }); return true }
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' }); res.flushHeaders(); res.write('event: ready\ndata: {}\n\n'); streams.add(res); res.on('close', () => streams.delete(res)); return true
       }
+      if (/^support\/chats\/[^/]+\/typing$/.test(path)) { assert.equal(method, 'POST'); assert.equal(typeof body.typing, 'boolean'); send({ typing: body.typing }); return true }
       if (path === 'support/chats') { send([{ customerId: customer.id, customer, needsReply: fixture.needsReply, lastMessage: messages.at(-1), lastMessageAt: messages.at(-1).createdAt }], 200, { pagination: { currentPage: 1, itemsPerPage: 10, totalPages: 1, totalItems: 1 } }); return true }
       if (path === 'support/chats/customer-1') { const after = url.searchParams.get('after'); const index = after ? messages.findIndex((message) => message.id === after) + 1 : 0; send({ customer, messages: messages.slice(index, index + Number(url.searchParams.get('limit') || 50)) }); return true }
       if (path.endsWith('/messages')) { messages.push({ id: `message-${messages.length + 1}`, body: body.body, senderType: 'bakery', createdAt: new Date().toISOString() }); fixture.needsReply = false; send(messages.at(-1), 201); return true }

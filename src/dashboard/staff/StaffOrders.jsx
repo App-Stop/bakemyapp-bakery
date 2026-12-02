@@ -9,6 +9,7 @@ import { OrderStatusDialog } from '../orders/OrderStatusDialog'
 import { StaffBranchField, StaffDivider, StaffIcon, StaffToolbar } from './StaffUI'
 import { StaffOrderDetail } from './StaffOrderDetail'
 import { addressText, loadStaffCounts, nextOrderAction, orderAge, staffMoney, staffStatus } from './staffHelpers'
+import { useRiderLocation, riderLocationLabel } from './useRiderLocation'
 
 export function StaffOrders({ branchId, branches, onBranch, rider }) {
   const { user } = useTenant()
@@ -22,6 +23,8 @@ export function StaffOrders({ branchId, branches, onBranch, rider }) {
   const [revision, setRevision] = useState(0)
   const [action, setAction] = useState(null)
   const [busy, setBusy] = useState(false)
+  // Deliveries the rider tapped Arrived on this session (the delivery response does not carry arrivedAt).
+  const [arrived, setArrived] = useState(() => new Set())
   const locked = useRef(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -31,6 +34,7 @@ export function StaffOrders({ branchId, branches, onBranch, rider }) {
   const queryKey = JSON.stringify(params)
   const list = useRemote(async () => ({ ...(await tenant.list(rider ? 'deliveries' : 'orders', params)), queryKey }), [queryKey, rider], { poll: 20000 })
   const counts = useRemote(() => rider ? tenant.get('deliveries/summary').then((result) => result.data) : loadStaffCounts(scope), [rider, scope], { poll: 20000 })
+  const locationStatus = useRiderLocation(rider && (counts.data?.mine ?? 0) > 0)
   const rows = list.data?.queryKey === queryKey ? list.data.data : []
   const visibleRows = rider && query ? rows.filter((order) => `${order.number} ${order.customer?.name} ${order.customer?.phone}`.toLowerCase().includes(query.toLowerCase())) : rows
   const id = selection && visibleRows.some((order) => order.id === selection) ? selection : visibleRows[0]?.id
@@ -42,7 +46,8 @@ export function StaffOrders({ branchId, branches, onBranch, rider }) {
     try {
       await tenant.post(rider ? `deliveries/${order.id}/${destination}` : `orders/${order.id}/status`, rider ? destination === 'release' ? extra : undefined : { status: destination, ...extra })
       setAction(null)
-      setNotice(rider ? destination === 'pickup' ? 'Delivery picked up.' : destination === 'release' ? 'Delivery returned to the available queue.' : 'Delivery completed.' : `Order #${order.number}: ${staffStatus[destination]}.`)
+      if (rider && destination === 'arrived') setArrived((current) => new Set(current).add(order.id))
+      setNotice(rider ? destination === 'pickup' ? 'Delivery picked up.' : destination === 'arrived' ? 'The customer has been told you are at the door.' : destination === 'release' ? 'Delivery returned to the available queue.' : 'Delivery completed.' : `Order #${order.number}: ${staffStatus[destination]}.`)
       await refresh()
     } catch (err) {
       if (err.status === 409 || (rider && err.status === 404) || (!rider && err.status === 422 && err.fieldErrors?.status)) {
@@ -58,7 +63,7 @@ export function StaffOrders({ branchId, branches, onBranch, rider }) {
     else transition(order, destination).catch(() => {})
   }
   const renderActions = (order) => {
-    if (rider) return tab === 'available' && order.status === 'ready' ? <button className="staff-primary action-out_for_delivery" disabled={busy} onClick={() => choose(order, 'pickup')}>Take Delivery</button> : tab === 'mine' && order.status === 'out_for_delivery' ? <><button className="staff-primary action-completed" disabled={busy} onClick={() => choose(order, 'delivered')}>Mark as Delivered</button><button className="staff-secondary" disabled={busy} onClick={() => choose(order, 'release')}>Hand Delivery Back</button></> : null
+    if (rider) return tab === 'available' && order.status === 'ready' ? <button className="staff-primary action-out_for_delivery" disabled={busy} onClick={() => choose(order, 'pickup')}>Take Delivery</button> : tab === 'mine' && order.status === 'out_for_delivery' ? <><button className="staff-secondary" disabled={busy || arrived.has(order.id)} onClick={() => choose(order, 'arrived')}>{arrived.has(order.id) ? 'Customer told you arrived' : 'Arrived'}</button><button className="staff-primary action-completed" disabled={busy} onClick={() => choose(order, 'delivered')}>Mark as Delivered</button><button className="staff-secondary" disabled={busy} onClick={() => choose(order, 'release')}>Hand Delivery Back</button></> : null
     const next = can(user, 'orders:manage') ? nextOrderAction(order) : null
     return next && <button className={`staff-primary action-${next.status}`} disabled={busy} onClick={() => choose(order, next.status)}>{busy ? 'Saving…' : next.label}</button>
   }
@@ -68,6 +73,7 @@ export function StaffOrders({ branchId, branches, onBranch, rider }) {
       <StaffBranchField branches={branches} branchId={branchId} onBranch={onBranch} />
       {!rider && <><label>Status<select aria-label="Staff order status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); setSelection(null) }}><option value="">All {tab === 'completed' ? 'completed' : 'active'} orders</option>{Object.entries(staffStatus).filter(([key]) => tab === 'completed' ? key === 'completed' : !['completed', 'cancelled'].includes(key)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label>Sort<select aria-label="Staff order sort" value={sort} onChange={(event) => { setSort(event.target.value); setPage(1) }}><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label></>}
       {rider && <p>Search applies to this page of deliveries.</p>}
+      {rider && riderLocationLabel[locationStatus] && <p role="status" aria-label="Location sharing">{riderLocationLabel[locationStatus]}</p>}
       <button className="staff-retry" disabled={busy || list.loading} onClick={refresh}>Refresh {rider ? 'deliveries' : 'orders'}</button>
     </StaffToolbar>
     <ErrorMessage error={error || list.error || counts.error} />

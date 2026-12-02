@@ -93,6 +93,11 @@ const backend = httpServer(async (req, res) => {
     if (path === 'me') return send({ id: 'user-1', name: designCheck ? 'Ross Bakers' : 'Owner', role, roleName: role === 'branch_staff' ? 'Branch Staff' : designCheck ? 'Owner account' : 'Owner', permissions: role === 'branch_staff' ? ['orders:view', 'orders:manage'] : role === 'viewer' ? ['team:view'] : ['*'], tenant: { name: designCheck ? 'Ross Bakers Co' : 'Test Bakery', status: paymentsCheck ? 'live' : 'onboarding' }, branch: role === 'branch_staff' ? { id: branch.id, name: branch.name } : null })
     if (role === 'branch_staff' && !path.startsWith('orders')) throw new Error(`Branch staff requested forbidden area: ${path}`)
     if (path === 'setup') return send({ items: [], progress: { done: 0, total: 0, percent: 0 }, complete: false })
+    // Read-only defaults for screens added with the API changelog; module fixtures above answer first when they care.
+    if (path === 'store' && req.method === 'GET') return send({ supportedLanguages: ['en'], defaultLanguage: 'en' })
+    if (path === 'push' && req.method === 'GET') return send({ configured: false, enabled: false, working: false, projectId: null, clientEmail: null, verifiedAt: null, devices: 0 })
+    if (/^menu\/(products|categories)\/[^/]+\/suggestions$/.test(path) && req.method === 'GET') return send([])
+    if (/^branches\/[^/]+\/delivery-options$/.test(path) && req.method === 'GET') return send([])
     if (path === 'branding') return send({ currencySymbol: designCheck ? '$' : 'Rs' })
     if (path === 'plan') return send({ usage: { branches: { used: branches.filter((item) => item.isActive).length, limit: branchesCheck ? 10 : 3 } } })
     if (paymentsCheck && path.startsWith('payments')) {
@@ -523,10 +528,10 @@ try {
   await evaluate(`document.querySelector('#dashboard-sidebar > div.relative > button').click()`)
   await click('Add Category'); await fill('name', 'Pastries'); await click('Add Category', '.dash-sheet button'); await wait('!document.querySelector("[role=dialog]")')
   assert.equal((await awaitRequest('POST', 'menu/categories')).body.name, 'Pastries')
-  await click('Add Item'); await fill('name', 'Cupcake'); await fill('price', '150.50'); await click('Add Item', '.dash-sheet button'); await wait('!document.querySelector("[role=dialog]")'); await evaluate(`[...document.querySelectorAll('.menu-product')].find(e=>e.textContent.includes('Cupcake')).querySelector('button.menu-product-edit').click()`); await wait(text('Sizes, add-ons & branches')); await evaluate(`document.querySelector('.catalog-form-advanced').open=true`); await wait(text('Save sizes'))
+  await click('Add Item'); await fill('name', 'Cupcake'); await fill('price', '150.50'); await click('Add Item', '.dash-sheet button'); await wait('!document.querySelector("[role=dialog]")'); await evaluate(`[...document.querySelectorAll('.menu-product')].find(e=>e.textContent.includes('Cupcake')).querySelector('button.menu-product-edit').click()`); await wait(text('Sizes, add-ons & branches')); await evaluate(`document.querySelector('summary[aria-label="Sizes, add-ons & branches"]').parentElement.open=true`); await wait(text('Save sizes'))
   assert.equal((await awaitRequest('POST', 'menu/products')).body.price, 15050)
-  await wait(`document.querySelector('label input[type=checkbox]')?.matches(':enabled')`)
-  await evaluate(`document.querySelector('label input[type=checkbox]').click()`)
+  await wait(`document.querySelector('input[name=hasSizes]')?.matches(':enabled')`)
+  await evaluate(`document.querySelector('input[name=hasSizes]').click()`)
   await fill('sizes.0.name', 'Small'); await fill('sizes.0.price', '90.50'); await click('Save sizes'); await wait(text('Saved.'))
   assert.equal((await awaitRequest('PUT', 'menu/products/product-2/sizes')).body.sizes[0].price, 9050)
   await click('Save sizes'); await sleep(100)
@@ -613,13 +618,13 @@ try {
   const branchStart = requests.length
   await click('Sign in'); await wait('!!document.querySelector("[data-portal=staff]")')
   assert.equal(await evaluate('location.pathname'), '/staff', 'Branch staff login opens the staff URL')
-  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders'])
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders', 'Menu'])
   assert.equal(await evaluate('[...document.querySelectorAll("label")].some(e=>e.textContent.trim()==="Branch")'), false)
   assert.equal(requests.slice(branchStart).some((request) => /^(branches|branding|team|plan)/.test(request.path)), false)
   assert.ok(!Object.keys(await evaluate('({...localStorage})')).some((key) => /token|session/i.test(key)))
   assert.deepEqual(failures, [])
   assert.deepEqual(browserErrors, [])
-  console.log('PASS Access: branch staff see Orders only, no branch/team/branding calls, no persisted tokens; no browser exceptions')
+  console.log('PASS Access: branch staff see Orders and Menu (stock) only, no branch/team/branding calls, no persisted tokens; no browser exceptions')
   }
   await runChecks()
 } catch (error) {

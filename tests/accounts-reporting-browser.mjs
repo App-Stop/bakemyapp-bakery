@@ -103,7 +103,7 @@ export async function runAccountsReportingChecks({ click, fill, wait, text, eval
   assert.equal(await evaluate('location.pathname'), '/staff', 'Restored branch staff sessions leave the owner URL')
   await evaluate("history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate'))")
   assert.equal(await evaluate('location.pathname'), '/staff', 'History navigation enforces the role boundary')
-  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders'])
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders', 'Menu'])
   assert.equal(requests.slice(branchStart).some((r) => /^(overview|analytics|audit-logs|branding|store|notification-preferences)$/.test(r.path)), false)
   await logout()
   const riderStart = requests.length

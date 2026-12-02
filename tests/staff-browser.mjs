@@ -42,10 +42,10 @@ export async function runStaffChecks({ click, fill, wait, text, evaluate, cdp, c
   await click('Availability of Flaky Butter Croissant'); await wait(text('Availability could not be saved.'))
   assert.equal(await evaluate('document.querySelector(".staff-product button").getAttribute("aria-checked")'), 'true')
   await click('Availability of Flaky Butter Croissant'); await wait(text('Flaky Butter Croissant is now out of stock'))
-  assert.deepEqual((await awaitRequest('PUT', 'menu/products/staff-product-0/branches')).body, { unavailableBranchIds: ['branch-2', 'branch-1'] })
+  assert.deepEqual((await awaitRequest('PATCH', 'stock/products/staff-product-0')).body, { inStock: false, branchId: 'branch-1' })
   await click('Out of Stock', '[role=tab]'); await wait('document.querySelectorAll(".staff-product").length===2')
   await click('Availability of Matcha Cream Cruffin'); await wait(text('Matcha Cream Cruffin is now in stock'))
-  assert.deepEqual((await awaitRequest('PUT', 'menu/products/staff-product-3/branches')).body, { unavailableBranchIds: ['branch-2'] })
+  assert.deepEqual((await awaitRequest('PATCH', 'stock/products/staff-product-3')).body, { inStock: true, branchId: 'branch-1' })
   await click('All', '[role=tab]'); await click('Filter', 'summary'); await select('Staff branch', 'branch-2'); await wait(text('Flaky Butter Croissant'))
   assert.equal(await evaluate('[...document.querySelectorAll(".staff-product button")].every(e=>e.getAttribute("aria-checked")==="false")'), true)
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await capture('staff-menu-mobile')
@@ -56,7 +56,7 @@ export async function runStaffChecks({ click, fill, wait, text, evaluate, cdp, c
 
   const branchStart = requests.length
   await login('branch@example.test'); await wait('!!document.querySelector(".staff-primary")')
-  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders'])
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders', 'Menu'])
   await navigate('/'); await wait('!!document.querySelector(".staff-order-row")'); assert.equal(await evaluate('location.pathname'), '/staff')
   await evaluate("history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate'))"); assert.equal(await evaluate('location.pathname'), '/staff')
   assert.equal(requests.slice(branchStart).some((r) => /^(menu|branches|branding|overview|team|payments|deliveries)/.test(r.path)), false)

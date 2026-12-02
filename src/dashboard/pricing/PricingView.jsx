@@ -7,16 +7,17 @@ import { ErrorMessage, Field, buttonClass, primaryClass, cardClass } from '../sh
 import { CatalogModal, CatalogPagination } from '../shared/CatalogUI'
 import { SettingsToggle } from '../settings/SettingsToggle'
 import { promoForm, promoBody, quantityBody, localDateTime } from './pricingHelpers'
+import { Offers } from './Offers'
 import '../shared/modules.css'
 
 export function PricingView({ initialTab = 'rules' }) {
   const { user } = useTenant()
   const owner = user.role === 'tenant_owner' && can(user, 'payments:manage')
-  const tabs = [...(owner ? [['rules', 'Pricing Rules'], ['promos', 'Promo Codes']] : []), ...(can(user, 'menu:view') ? [['quantity', 'Quantity Discounts']] : [])]
+  const tabs = [...(owner ? [['rules', 'Pricing Rules'], ['promos', 'Promo Codes']] : []), ...(can(user, 'menu:view') ? [['quantity', 'Quantity Discounts']] : []), ...(['tenant_owner', 'tenant_manager'].includes(user.role) ? [['offers', 'Offers']] : [])]
   const [tab, setTab] = useState(initialTab)
   const active = tabs.some(([id]) => id === tab) ? tab : tabs[0]?.[0]
   if (!active) return <p>You do not have permission to view pricing.</p>
-  return <div className="mx-auto flex max-w-[1200px] flex-col gap-6"><header><h1 className="text-[28px] font-semibold">Pricing & Discounts</h1><p className="text-sm text-muted">Set pricing rules and offers for your bakery.</p></header><div role="tablist" aria-label="Pricing sections" className="catalog-tabs overflow-x-auto">{tabs.map(([id, label]) => <button role="tab" aria-selected={active === id} key={id} onClick={() => setTab(id)}>{label}</button>)}</div><div role="tabpanel">{active === 'rules' ? <PricingRules /> : active === 'promos' ? <PromoCodes /> : <QuantityDiscounts />}</div></div>
+  return <div className="mx-auto flex max-w-[1200px] flex-col gap-6"><header><h1 className="text-[28px] font-semibold">Pricing & Discounts</h1><p className="text-sm text-muted">Set pricing rules and offers for your bakery.</p></header><div role="tablist" aria-label="Pricing sections" className="catalog-tabs overflow-x-auto">{tabs.map(([id, label]) => <button role="tab" aria-selected={active === id} key={id} onClick={() => setTab(id)}>{label}</button>)}</div><div role="tabpanel">{active === 'rules' ? <PricingRules /> : active === 'promos' ? <PromoCodes /> : active === 'offers' ? <Offers /> : <QuantityDiscounts />}</div></div>
 }
 function PricingRules() {
   const remote = useRemote(() => tenant.get('pricing'), [])

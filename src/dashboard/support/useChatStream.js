@@ -18,7 +18,7 @@ export function useChatStream(onEvent) {
         const response = await api.stream('/v1/tenant/support/chats/stream', { signal: controller.signal })
         if (disposed || controller.signal.aborted) return
         failures = 0; setState({ status: 'live', error: null })
-        await readChatEvents(response.body, (event) => { if (!disposed && !controller.signal.aborted && ['ready', 'message'].includes(event.type)) handler.current(event) }, controller.signal)
+        await readChatEvents(response.body, (event) => { if (!disposed && !controller.signal.aborted && ['ready', 'message', 'typing'].includes(event.type)) handler.current(event) }, controller.signal)
         if (!controller.signal.aborted) throw new Error('The live connection was interrupted.')
       } catch (error) {
         if (disposed || controller.signal.aborted) return

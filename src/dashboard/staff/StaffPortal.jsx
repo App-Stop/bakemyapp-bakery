@@ -19,7 +19,8 @@ export function StaffPortal() {
   const { user, logout } = useTenant()
   const rider = user.role === 'rider'
   const ordersAllowed = rider ? can(user, 'deliveries:manage') : can(user, 'orders:view')
-  const menuAllowed = !rider && can(user, 'menu:view')
+  // The stock screen is for everyone who runs orders (owner, manager, branch staff); riders do not have it.
+  const menuAllowed = !rider && can(user, 'orders:manage')
   const [screen, setScreen] = useState(() => window.location.pathname.startsWith('/staff/menu') && menuAllowed ? 'menu' : ordersAllowed ? 'orders' : menuAllowed ? 'menu' : '')
   const [selectedBranch, setSelectedBranch] = useState('')
   const assignedBranch = user.branchId || user.branch?.id || ''

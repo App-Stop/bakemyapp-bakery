@@ -63,6 +63,33 @@ const actions = {
   'faq.updated': 'updated a help question',
   'faq.deleted': 'deleted a help question',
   'support_ticket.answered': 'replied to a support request',
+  'tenant.created': 'created the bakery',
+  'tenant.owner_invite_sent': 'sent the owner invitation',
+  'tenant.went_live': 'put the bakery live',
+  'tenant.went_back_to_onboarding': 'moved the bakery back to setup',
+  'tenant.suspended': 'suspended the bakery',
+  'tenant.reactivated': 'reactivated the bakery',
+  'branch.delivery_options_updated': 'updated branch delivery options',
+  'menu.category_icon_uploaded': 'uploaded a category icon',
+  'menu.category_icon_removed': 'removed a category icon',
+  'menu.suggestions_updated': 'updated “goes well with” suggestions',
+  'menu.product_stock_changed': 'changed a product’s stock at a branch',
+  'discount.quantity_rule_created': 'added a quantity discount',
+  'discount.quantity_rule_updated': 'updated a quantity discount',
+  'discount.quantity_rule_removed': 'removed a quantity discount',
+  'promo.created': 'added a promo code',
+  'promo.updated': 'updated a promo code',
+  'promo.deactivated': 'switched off a promo code',
+  'promo.reactivated': 'reactivated a promo code',
+  'loyalty.scratch_prize_created': 'added a scratch card prize',
+  'loyalty.scratch_prize_updated': 'updated a scratch card prize',
+  'loyalty.scratch_prize_deleted': 'deleted a scratch card prize',
+  'order_settings.updated': 'updated order settings',
+  'store_links.updated': 'updated app links and languages',
+  'notification.broadcast': 'sent an offer to customers',
+  'push.configured': 'set up push notifications',
+  'push.updated': 'switched push notifications on or off',
+  'push.removed': 'removed push notifications',
 }
 const labels = {
   unit: 'Unit', isNew: 'New product badge', calories: 'Calories', allergens: 'Allergens', ingredients: 'Ingredients',
@@ -73,8 +100,12 @@ const labels = {
   currencyCode: 'Currency', contactEmail: 'Contact email', contactPhone: 'Contact phone',
   addressLine1: 'Address', addressLine2: 'Address line 2', sortOrder: 'Display order',
   minSelect: 'Minimum selections', maxSelect: 'Maximum selections', taxRate: 'Tax rate',
+  prepMinutes: 'Preparation time', termsUrl: 'Terms link', privacyUrl: 'Privacy link', iosAppStoreId: 'App Store id',
+  supportedLanguages: 'App languages', defaultLanguage: 'Menu language', walletTopUpMin: 'Smallest top-up',
+  walletTopUpMax: 'Largest top-up', scratchCardChance: 'Scratch card chance', scratchCardValidDays: 'Scratch card days',
+  extraFee: 'Extra fee', etaMinutes: 'Estimated time',
 }
-const moneyFields = new Set(['price', 'compareAtPrice', 'deliveryFee', 'minimumOrder', 'amount', 'pointsValueMinor'])
+const moneyFields = new Set(['price', 'compareAtPrice', 'deliveryFee', 'minimumOrder', 'amount', 'pointsValueMinor', 'walletTopUpMin', 'walletTopUpMax', 'extraFee'])
 const friendlyLabel = (key) => labels[key] || key.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[_.-]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase())
 
 function textValue(key, value, symbol) {
@@ -82,7 +113,7 @@ function textValue(key, value, symbol) {
   if (typeof value === 'boolean') return key === 'isNew' ? (value ? 'Visible' : 'Hidden') : value ? 'Yes' : 'No'
   if (typeof value === 'number') {
     if (moneyFields.has(key)) return money(value, symbol)
-    const units = { calories: ' kcal', prepTimeMinutes: ' min', deliveryRadiusKm: ' km', taxRate: '%' }
+    const units = { calories: ' kcal', prepTimeMinutes: ' min', prepMinutes: ' min', etaMinutes: ' min', deliveryRadiusKm: ' km', taxRate: '%', scratchCardChance: '%', scratchCardValidDays: ' days' }
     return `${value.toLocaleString('en-GB')}${units[key] || ''}`
   }
   if (Array.isArray(value)) return value.length ? value.map((item) => textValue(key, item, symbol)).join(', ') : 'None'

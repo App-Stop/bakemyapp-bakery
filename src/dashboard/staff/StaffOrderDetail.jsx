@@ -4,6 +4,7 @@ import { ErrorMessage } from '../shared/ApiUI'
 import { Skeleton } from '../shared/Skeleton'
 import { StaffDivider, StaffIcon } from './StaffUI'
 import { addressText, staffClock, staffMoney, timelineStages } from './staffHelpers'
+import { orderPriceLines, paymentLabel } from '../orders/orderHelpers'
 
 export function StaffOrderDetail({ id, revision, rider, renderActions }) {
   const detail = useRemote(() => tenant.get(`${rider ? 'deliveries' : 'orders'}/${id}`), [id, revision, rider], { poll: 20000 })
@@ -18,12 +19,10 @@ export function StaffOrderDetail({ id, revision, rider, renderActions }) {
       <section className="staff-detail-items"><h2>Items</h2><div>{order.items?.map((item, index) => <div className="staff-detail-item" key={item.id || index}><div><span>{item.quantity}x {item.productName}{item.sizeName ? ` · ${item.sizeName}` : ''}</span>{item.lineTotal != null && <span>{staffMoney(item.lineTotal, order.currencySymbol)}</span>}</div>{item.addons?.map((addon, index) => <p className="staff-item-note" key={index}>{typeof addon === 'string' ? addon : <>{addon.setName}: {addon.optionName}{addon.price != null ? ` (+${staffMoney(addon.price, order.currencySymbol)})` : ''}</>}</p>)}{item.note && <p className="staff-item-note">Note: {item.note}</p>}</div>)}</div></section>
       <StaffDivider />
       <section className="staff-totals">
-        {order.subtotal != null && <div><span>Subtotal</span><span>{staffMoney(order.subtotal, order.currencySymbol)}</span></div>}
-        {order.deliveryFee != null && <div><span>Delivery Fee</span><span>{staffMoney(order.deliveryFee, order.currencySymbol)}</span></div>}
-        {order.tax != null && <div><span>Tax</span><span>{staffMoney(order.tax, order.currencySymbol)}</span></div>}
-        {order.discount > 0 && <div><span>Discount</span><span>−{staffMoney(order.discount, order.currencySymbol)}</span></div>}
-        <div className="staff-grand-total"><strong>Total</strong><strong>{staffMoney(order.total, order.currencySymbol)} ({order.paymentMethod === 'cod' ? 'Cash' : 'Card'})</strong></div>
-        {rider && <div className="staff-cash-due"><strong>Cash to collect</strong><strong>{staffMoney(order.amountDue, order.currencySymbol)}</strong></div>}
+        {order.subtotal != null && orderPriceLines(order).map((line) => <div key={line.label}><span>{line.label}</span><span>{line.amount < 0 ? `−${staffMoney(-line.amount, order.currencySymbol)}` : staffMoney(line.amount, order.currencySymbol)}</span></div>)}
+        <div className="staff-grand-total"><strong>Total</strong><strong>{staffMoney(order.total, order.currencySymbol)} ({paymentLabel(order.paymentMethod)})</strong></div>
+        {order.walletApplied > 0 && <div><span>Paid from wallet</span><span>−{staffMoney(order.walletApplied, order.currencySymbol)}</span></div>}
+        {(rider || (order.paymentMethod === 'cod' && order.amountDue != null)) && <div className="staff-cash-due"><strong>Cash to collect</strong><strong>{staffMoney(order.amountDue, order.currencySymbol)}</strong></div>}
         {order.cancelReason && <p>Cancellation: {order.cancelReason}</p>}
         {order.paymentStatus === 'refund_failed' && <ErrorMessage error="The automatic refund failed. Ask your owner to process the refund." />}
       </section>

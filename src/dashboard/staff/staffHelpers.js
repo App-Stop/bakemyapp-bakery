@@ -26,39 +26,18 @@ export async function loadStaffCounts(branchId, client = tenant) {
   return { active: summary.data.active, pickup: pickup.pagination?.totalItems, delivery: delivery.pagination?.totalItems, completed: completed.pagination?.totalItems }
 }
 
-export const branchAvailable = (product, branchId) => product.isActive && product.branches?.find((branch) => branch.id === branchId)?.available !== false
-
-// Include unavailable products: branchId on the list would hide the very items staff need to switch back on.
-export async function loadStaffMenu(branchId, client = tenant) {
-  const categories = await client.list('menu/categories', { status: 'active' })
-  const products = []
-  let page = 1
-  while (true) {
-    const result = await client.list('menu/products', { status: 'all', page, limit: 100 })
-    products.push(...result.data)
-    if (page >= (result.pagination?.totalPages || 1)) break
-    page++
-  }
-  const details = new Array(products.length)
-  let next = 0
-  await Promise.all(Array.from({ length: Math.min(6, products.length) }, async () => {
-    while (next < products.length) {
-      const index = next++
-      details[index] = branchId ? { ...products[index], ...(await client.get(`menu/products/${products[index].id}`)).data } : products[index]
-    }
-  }))
-  return { categories: categories.data, products: details, branchId }
+/**
+ * The branch's menu with In Stock switches (`GET /stock`): counts for the tabs, category chips and every product,
+ * in stock or sold out. Owners and managers name the branch; branch staff always get their own (no branchId).
+ */
+export async function loadStaffStock(branchId, client = tenant) {
+  const result = await client.list('stock', branchId ? { branchId } : {})
+  return { ...result.data, branchId }
 }
 
-export async function setBranchAvailability(productId, branchId, available, client = tenant) {
-  if (!branchId) throw new Error('Choose a branch before changing availability.')
-  const product = (await client.get(`menu/products/${productId}`)).data
-  if (!product.isActive) throw new Error('This product is disabled for the bakery. Ask your owner to enable it first.')
-  if (!product.branches?.some((branch) => branch.id === branchId)) throw new Error('This product is not available for the selected branch. Refresh the menu.')
-  const unavailable = new Set(product.branches.filter((branch) => !branch.available).map((branch) => branch.id))
-  if (available) unavailable.delete(branchId)
-  else unavailable.add(branchId)
-  return client.put(`menu/products/${productId}/branches`, { unavailableBranchIds: [...unavailable] })
+/** Sells a product out at one branch, or back in (`PATCH /stock/products/:id`). Other branches are untouched. */
+export function setStock(productId, branchId, inStock, client = tenant) {
+  return client.patch(`stock/products/${productId}`, { inStock, ...(branchId ? { branchId } : {}) })
 }
 
 export function nextOrderAction(order) {

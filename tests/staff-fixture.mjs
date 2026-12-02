@@ -41,6 +41,21 @@ export function createStaffFixture() {
         }
         send({ ...order, nextStatuses: order.fulfilment === 'pickup' && order.status === 'ready' ? ['completed', 'cancelled'] : next[order.status] }); return true
       }
+      if (path === 'stock' || path.startsWith('stock/')) {
+        assert.notEqual(role, 'rider'); assert.ok(user.permissions.includes('orders:manage'))
+        const branchId = role === 'branch_staff' ? (assert.equal(url.searchParams.has('branchId') || !!body?.branchId, false), 'branch-1') : path === 'stock' ? url.searchParams.get('branchId') : body.branchId
+        assert.ok(branchId, 'Owners and managers name the branch')
+        const row = (product) => ({ id: product.id, name: product.name, description: product.description, prepMinutes: product.prepTimeMinutes, price: product.price, hasSizes: false, photoUrl: product.photo?.url, photoThumbUrl: null, category: { id: product.category.id, name: product.category.name }, inStock: product.branches.find((branch) => branch.id === branchId)?.available !== false })
+        if (method === 'PATCH') {
+          if (fixture.failAvailability) { fixture.failAvailability = false; send({}, 503, { message: 'Availability could not be saved. Try again.' }); return true }
+          const product = products.find((product) => product.id === path.split('/')[2]); assert.ok(product)
+          assert.equal(typeof body.inStock, 'boolean')
+          product.branches.forEach((branch) => { if (branch.id === branchId) branch.available = body.inStock })
+          send(row(product)); return true
+        }
+        const rows = products.map(row)
+        send({ counts: { all: rows.length, inStock: rows.filter((r) => r.inStock).length, outOfStock: rows.filter((r) => !r.inStock).length }, categories: [{ id: categories[0].id, name: categories[0].name, count: rows.length, iconUrl: null }], products: rows }); return true
+      }
       if (path.startsWith('menu/')) {
         assert.equal(role, 'tenant_manager')
         if (path === 'menu/categories') { send(categories); return true }

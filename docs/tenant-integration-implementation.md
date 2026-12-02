@@ -4,6 +4,28 @@ Implemented against the tenant integration guide supplied with this task and the
 
 Stripe examples in the snapshot use `YOUR_STRIPE_SECRET_KEY` and `YOUR_STRIPE_PUBLISHABLE_KEY` placeholders. Preserve these placeholders when updating the snapshot; do not copy credential-shaped examples from Swagger into the repository.
 
+## API changelog alignment — 2 December 2026
+
+Checked against `api-changelog.md`, `tenant-integration.md` (sections 10b, 13a–13c, 13b-2 to 13b-4), `frontend-handoff.md` (3b–3e) and the backend source (routes and validators), because the live Swagger still omits several of these operations (rider location, category icons, suggestions, branch delivery options) and the newer menu fields.
+
+| Area | Operations relative to `/v1/tenant` | Behaviour |
+| --- | --- | --- |
+| Error codes | all | `ApiError` keeps the response `code` and each field error's `code` (`fieldCodes`), alongside the existing messages. |
+| Store links and languages | `PATCH /store` | Terms and privacy links (https only), App Store id (5–15 digits), offered languages (English, Spanish, Arabic; at least one) and the main menu language, which must be offered. |
+| Push notifications (owner) | `GET`, `PUT`, `PATCH`, `DELETE /push` | Paste or choose the Firebase service account file; status, project, last check and registered phones; on/off switch; replace and confirmed removal. The key is never shown again. |
+| Offers (owner, manager) | `POST /offers` | Pricing → Offers: title (120) and message (500), reviewed in a confirmation before sending; shows how many customers received it. |
+| FAQs | `/support/faqs` | Topic (six values), the single refund-answer switch, and helpful / not-helpful counts. |
+| Chats | `POST /support/images`, `POST /support/chats/:id/messages` with `imageId`, `POST /support/chats/:id/typing`, stream `typing` event | Pictures (PNG/JPEG/WebP up to 3 MB) are uploaded first, then sent; messages show pictures. Typing is sent while writing (throttled, cleared after 4 s idle, on send and on leaving); customer typing shows in the list and the conversation. |
+| Loyalty (owner) | `PATCH /loyalty`, `/loyalty/scratch-prizes` CRUD | Wallet top-up switch and limits (smallest cannot exceed largest); scratch card switch, chance and validity; a Scratch cards tab with prizes (points, wallet money or nothing), weights with an approximate share, switch off and delete. |
+| Menu | `POST`/`PATCH /menu/products`, `PUT .../sizes`, `POST`/`DELETE /menu/categories/:id/icon`, `GET`/`PUT /menu/{products,categories}/:id/suggestions`, `translations` on categories, products, sizes, add-on groups and options | Product old price (single price) or per-size old price, calories, preparation time, unit, ingredients, allergens and “New” badge; category icon upload; “goes well with” lists (up to 8, ordered); translations for every language the app offers besides the main one. Translations are only sent when changed, since sending them replaces all of an item's translations. |
+| Branches | `POST`/`PATCH /branches` (latitude, longitude, deliveryRadiusKm), `GET`/`PUT /branches/:id/delivery-options` | Map pin (both or neither, “Use my current location”, map check), delivery radius, and up to five delivery options with extra fee and estimated minutes; the first is the default. |
+| Staff Menu tab | `GET /stock`, `PATCH /stock/products/:id` | Replaces the earlier product/branch-availability calls. Available to everyone with `orders:manage`, so branch staff now have the tab too. |
+| Riders | `POST /deliveries/:id/arrived`, `POST /deliveries/:id/location` | Arrived button on a delivery that is out; the phone's position is reported every 20 s for each delivery out, with a visible sharing status. |
+| Order detail | `GET /orders/:id` | Discount with promo code, delivery option and its fee, tax label and rate (or “included in prices”), tip and payment method including wallet. `walletApplied`, `amountDue` and points earned are shown when present. |
+| Activity log | `GET /audit-logs` | Labels for the 27 newer action names. |
+
+Backend gaps found: the tenant order detail does not return `walletApplied`, `amountDue` (except for riders), `taxLabel` or points earned, although the handoff asks the panel to show them; the delivery response has no `arrivedAt`, so the Arrived state is remembered only for the session. Managers sign in to the staff portal, so owner-dashboard screens that the API also allows managers (Offers, Support) are reached by owners only.
+
 ## Branch staff portal — 1 December 2026
 
 Only `tenant_owner` enters the owner dashboard. Managers, branch staff, riders and any additional roles enter `/staff` after login, invitation acceptance and session restoration. History navigation also enforces this boundary. `/staff/menu` opens menu availability for accounts with `menu:view`. The portal implements Figma nodes `3166:13212`, `3166:13679`, `3166:13901`, `3166:14123` and `3166:13434` in the BakeMyApp file, with local SVG assets and existing identical catalog assets reused. API-supplied product images, customer information, prices, timestamps and counts remain dynamic.

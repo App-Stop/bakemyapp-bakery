@@ -58,7 +58,7 @@ export async function runEngagementChecks({ click, fill, wait, text, evaluate, c
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders', 'Menu'])
   assert.equal(requests.slice(managerStart).some((request) => /^(setup|support|loyalty|plan|customers)/.test(request.path)), false); await logout()
   const branchStart = requests.length
-  await login('branch@example.test'); assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders']); assert.equal(requests.slice(branchStart).some((request) => /^(setup|plan|support|loyalty)/.test(request.path)), false)
+  await login('branch@example.test'); assert.deepEqual(await evaluate('[...document.querySelectorAll(".staff-header nav button")].map(e=>e.textContent.trim())'), ['Orders', 'Menu']); assert.equal(requests.slice(branchStart).some((request) => /^(setup|plan|support|loyalty)/.test(request.path)), false)
   assert.deepEqual(failures, []); assert.deepEqual(browserErrors, [])
   console.log('PASS Owner/manager/branch-staff permissions and mobile layouts for every new screen')
 }

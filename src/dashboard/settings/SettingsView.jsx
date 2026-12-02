@@ -7,7 +7,8 @@ import { useTenant } from '../../lib/TenantContext'
 import { useRemote } from '../../lib/useRemote'
 import { ErrorMessage, Field as ApiField, buttonClass } from '../shared/ApiUI'
 import { SettingsToggle } from './SettingsToggle'
-import { storeForm, storePatch, orderForm, orderPatch, week, hoursBody, validateLogo } from './settingsHelpers'
+import { storeForm, storePatch, orderForm, orderPatch, week, hoursBody, validateLogo, validateStoreLinks, LANGUAGES } from './settingsHelpers'
+import { PushSettings } from './PushSettings'
 import '../shared/modules.css'
 import './settings.css'
 import { useSettingsNavigation } from './useSettingsNavigation'
@@ -49,7 +50,7 @@ export function SettingsView() {
   const [moreColors, setMoreColors] = useState(false)
   const [colorEditor, setColorEditor] = useState(false)
   const logoInput = useRef(null)
-  const sections = [...(storeAllowed ? [['store-info', 'Store Information']] : []), ...(can(user, 'branches:view') ? [['business-hours', 'Business Hours']] : []), ...(owner ? [['order-settings', 'Order Settings']] : []), ['notifications', 'Notifications'], ['account-security', 'Account & Security']]
+  const sections = [...(storeAllowed ? [['store-info', 'Store Information']] : []), ...(can(user, 'branches:view') ? [['business-hours', 'Business Hours']] : []), ...(owner ? [['order-settings', 'Order Settings']] : []), ['notifications', 'Notifications'], ...(owner ? [['push-notifications', 'Push Notifications']] : []), ['account-security', 'Account & Security']]
   const { rootRef, asideRef, navRef, active, navigate } = useSettingsNavigation(sections.map(([id]) => id))
   const [logoBusy, setLogoBusy] = useState(false)
   const [logoColors, setLogoColors] = useState([])
@@ -64,6 +65,8 @@ export function SettingsView() {
     if (editStore && store.draft) await run(store, async () => {
       const patch = storePatch(store.base, store.draft)
       if (!/^#[0-9a-f]{6}$/i.test(store.draft.primary)) throw new Error('Use a colour like #C15400.')
+      const linkErrors = validateStoreLinks(store.draft)
+      if (linkErrors) throw Object.assign(new Error('Check the app links and languages.'), { fieldErrors: linkErrors })
       // An unchanged store can still be confirmed for the setup checklist.
       if (Object.keys(patch).length || !store.base.businessConfirmed || !store.base.brandingConfirmed) { const result = await tenant.patch('store', patch); store.accept(result.data); updateStore?.(result.data) }
     })
@@ -107,6 +110,12 @@ export function SettingsView() {
               <Field label="Time zone" name="timezone" errors={store.error?.fieldErrors}><><input name="timezone" list="store-timezones" value={store.draft.timezone} required onChange={(e) => setField(store, 'timezone', e.target.value)} /><datalist id="store-timezones">{Intl.supportedValuesOf('timeZone').map((zone) => <option key={zone} value={zone} />)}</datalist></></Field>
               {input(store, 'appName', 'App name', { placeholder: store.draft.name })}{input(store, 'currencyCode', 'Currency code', { pattern: '[A-Z]{3}', maxLength: 3, required: true })}{input(store, 'currencySymbol', 'Currency symbol', { maxLength: 8, required: true })}<Field label="Store slug" value={store.base.slug} disabled /><Field label="Status" value={store.base.status} disabled />
             </div><p className="settings-hint mt-3">Ask Bake My App to change your store slug. When changing currency, update the currency symbol too.</p></details>
+            <details className="settings-advanced"><summary aria-label="Customer app links and languages"><span>Customer app links & languages</span><small>Terms and privacy links, App Store id, and the languages your app offers.</small></summary>
+              <div className="module-grid">{input(store, 'termsUrl', 'Terms link', { type: 'url', placeholder: 'https://', maxLength: 300 })}{input(store, 'privacyUrl', 'Privacy policy link', { type: 'url', placeholder: 'https://', maxLength: 300 })}{input(store, 'iosAppStoreId', 'App Store id', { inputMode: 'numeric', pattern: '\\d{5,15}', placeholder: 'For example 1234567890' })}</div>
+              <fieldset className="mt-4"><legend className="settings-hint mb-2">Languages the app offers</legend><div className="flex flex-wrap gap-4">{LANGUAGES.map(([code, label]) => <label key={code} className="flex items-center gap-2"><input type="checkbox" checked={store.draft.supportedLanguages.includes(code)} onChange={(e) => { const next = e.target.checked ? LANGUAGES.map(([c]) => c).filter((c) => c === code || store.draft.supportedLanguages.includes(c)) : store.draft.supportedLanguages.filter((c) => c !== code); store.setDraft((d) => ({ ...d, supportedLanguages: next, defaultLanguage: next.includes(d.defaultLanguage) ? d.defaultLanguage : next[0] || d.defaultLanguage })); setMessage('') }} />{label}</label>)}</div>{store.error?.fieldErrors?.supportedLanguages && <p className="settings-hour-errors">{store.error.fieldErrors.supportedLanguages}</p>}</fieldset>
+              <div className="module-grid mt-4"><Field label="Main menu language" name="defaultLanguage" errors={store.error?.fieldErrors}><select value={store.draft.defaultLanguage} onChange={(e) => setField(store, 'defaultLanguage', e.target.value)}>{LANGUAGES.filter(([code]) => store.draft.supportedLanguages.includes(code)).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></Field></div>
+              <p className="settings-hint mt-3">Links must start with https://. The menu is written in the main language; add translations for the other languages on each menu item.</p>
+            </details>
           </fieldset>}
         </SettingsSection>}
         {can(user, 'branches:view') && <SettingsSection id="business-hours" title="Business Hours" description="Define times when customers can place delivery and pickup orders." section={hours} onReload={() => { setHoursDraft(null); setHoursOriginal(null); setBranchId('') }}>
@@ -127,6 +136,7 @@ export function SettingsView() {
           <p className="settings-hint">Minimum order and delivery radius changes apply to every branch. Empty radius means no limit; untouched values that vary are preserved.</p>
         </fieldset>}</SettingsSection>}
         <SettingsSection id="notifications" title="Notification Preferences" description="Control how and when you receive alerts and updates." section={notices}>{notices.draft && <fieldset disabled={busy} className="settings-notifications">{Object.entries(notificationLabels).map(([key, label]) => toggle(notices, key, label, notificationDescriptions[key]))}<p className="settings-hint mt-4">These preferences are personal to your account. Summary and low-stock emails are not sent yet.</p></fieldset>}</SettingsSection>
+        {owner && <PushSettings />}
         <section id="account-security" className="settings-card"><div className="settings-card-heading"><h2>Account & Security</h2><p>Secure your dashboard login and active sessions.</p></div><ErrorMessage error={profileError} /><ErrorMessage error={passwordError} /><div className="module-grid"><Field label="Your name" name="profileName" value={profileName} required disabled={busy} errors={{ profileName: profileError?.fieldErrors?.name }} onChange={(event) => setProfileName(event.target.value)} /><Field label="Login Email" value={user.email || ''} disabled /><div className="settings-hint self-center">Your sign-in email cannot be changed here.</div></div><fieldset disabled={busy} className="module-grid">{[['currentPassword', 'Current password'], ['newPassword', 'New password'], ['confirmation', 'Confirm new password']].map(([key, label]) => <Field key={key} label={label} type="password" autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'} name={key} value={password[key]} errors={passwordError?.fieldErrors} onChange={(e) => setPassword({ ...password, [key]: e.target.value })} />)}</fieldset><p className="settings-hint">Use at least 12 characters, avoid common passwords and your email name.</p><button type="button" className="settings-secondary self-start" disabled={busy || !password.currentPassword || !password.newPassword || !password.confirmation} onClick={changePassword}>Change password</button></section>
       </div>
     </div>

@@ -11,7 +11,7 @@ export function createCommerceFixture() {
   const fixture = { failOrders: false, handle({ path, method, body, send, role, url, raw, headers }) {
     const ownerOnly = /^(pricing|promo-codes|order-settings)/.test(path)
     if (ownerOnly) assert.equal(role, 'tenant_owner', `Manager requested ${path}`)
-    if (path === 'me') { send({ id: 'user-1', name: 'Owner', email: 'owner@example.test', role, roleName: role, permissions: role === 'tenant_owner' ? ['*'] : role === 'tenant_manager' ? ['orders:view', 'menu:view', 'menu:edit', 'branches:view', 'branches:edit', 'business:view', 'branding:view'] : ['orders:view'], tenant: { name: store.name, status: 'live' } }); return true }
+    if (path === 'me') { send({ id: 'user-1', name: 'Owner', email: 'owner@example.test', role, roleName: role, permissions: role === 'tenant_owner' ? ['*'] : role === 'tenant_manager' ? ['orders:view', 'orders:manage', 'menu:view', 'menu:edit', 'branches:view', 'branches:edit', 'business:view', 'branding:view'] : ['orders:view'], tenant: { name: store.name, status: 'live' } }); return true }
     const pagination = { currentPage: Number(url.searchParams.get('page') || 1), itemsPerPage: 8, totalItems: 9, totalPages: 2 }
     if (path === 'customers') { send(url.searchParams.get('q') === 'nobody' ? [] : [customer], 200, { pagination }); return true }
     if (path === 'customers/customer-1') { send({ ...customer, averageOrder: 26262, cancelledOrders: 1, addresses: [{ id: 'a', addressLine1: 'Street 4', city: 'Karachi' }], favourites: [{ id: 'f', name: 'Cake' }], topProducts: [{ name: 'Cake', quantity: 3 }], recentOrders: [{ number: 1042, status: 'completed', total: 105050, createdAt: '2026-11-23T00:00:00Z' }] }); return true }

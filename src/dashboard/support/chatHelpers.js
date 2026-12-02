@@ -3,6 +3,12 @@ export function mergeMessages(current, incoming) {
   for (const message of incoming) if (message?.id) messages.set(message.id, { ...messages.get(message.id), ...message })
   return [...messages.values()].sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0))
 }
+export const CHAT_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+export function checkChatImage(file) {
+  if (!CHAT_IMAGE_TYPES.includes(file.type)) return 'Choose a PNG, JPEG or WebP picture.'
+  if (file.size > 3 * 1024 * 1024) return 'Pictures must be at most 3 MB.'
+  return null
+}
 export const messageText = (message) => message.body ?? message.text ?? message.message ?? ''
 export const outgoingMessage = (message) => message.isFromCustomer === false || message.direction === 'outgoing' || ['tenant', 'user', 'staff', 'bakery', 'admin'].includes(message.senderType || message.sender?.type || message.sender || message.from)
 

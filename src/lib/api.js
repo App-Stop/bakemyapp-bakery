@@ -5,11 +5,14 @@ const GENERIC_MESSAGE = 'Something went wrong. Please try again.'
 const NETWORK_MESSAGE = 'We could not reach our servers. Check your connection and try again.'
 
 export class ApiError extends Error {
-  constructor(message, { status = 0, fieldErrors = {} } = {}) {
+  constructor(message, { status = 0, fieldErrors = {}, code = null, fieldCodes = {} } = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.fieldErrors = fieldErrors // { email: 'Enter a valid email address', ... }
+    // Stable machine-readable codes (for example `promo_not_better`): branch on these, never on message text.
+    this.code = code
+    this.fieldCodes = fieldCodes // { slug: 'slug_taken', ... }
   }
 }
 
@@ -78,12 +81,15 @@ export function createApiClient({ baseUrl = API_URL, fetcher = (...args) => fetc
       }
       if (!response.ok || !json || json.success !== true) {
         const fieldErrors = {}
+        const fieldCodes = {}
         for (const item of Array.isArray(json?.error) ? json.error : []) {
-          if (item?.path && item.message) fieldErrors[item.path] ??= item.message
+          const path = Array.isArray(item?.path) ? item.path.join('.') : item?.path
+          if (path && item.message) fieldErrors[path] ??= item.message
+          if (path && item.code) fieldCodes[path] ??= item.code
         }
         const message = (shownStatus(response.status) || response.status === 503) && typeof json?.message === 'string' ? json.message : GENERIC_MESSAGE
         if (response.status === 401 && authenticated) { setToken(null); onSessionExpired() }
-        throw new ApiError(message, { status: response.status, fieldErrors })
+        throw new ApiError(message, { status: response.status, fieldErrors, fieldCodes, code: typeof json?.code === 'string' ? json.code : null })
       }
       return json
     } finally {
