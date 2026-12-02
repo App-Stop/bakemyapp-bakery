@@ -37,7 +37,7 @@ import { can, tenant } from '../lib/tenant'
 import { readableTextOn } from '../lib/color'
 import { DesignIcon } from './shared/CatalogUI'
 
-const DESIGN_NAV_ICONS = { overview: 'bc1b9', menu: '4b588', branches: 'b33e1', orders: '5fa5c', customers: '29069', team: '29069', payments: '4dac1', pricing: '7cd30', analytics: 'fc6bd', settings: '4dac1' }
+const DESIGN_NAV_ICONS = { overview: 'bc1b9', customers: '29069', team: '29069', payments: '4dac1', pricing: '7cd30', analytics: 'fc6bd', settings: '4dac1' }
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: DashboardCircleIcon },
@@ -191,7 +191,7 @@ export function DashboardScreen({ state, className = 'h-screen', sidebarLogo }) 
                       : 'text-body hover:bg-[#f5f5f5] font-normal'
                   }`}
                 >
-                  {catalogDesign && DESIGN_NAV_ICONS[item.id] && item.id !== 'payments' ? <DesignIcon folder={isActive && item.id === 'branches' ? 'branches' : 'catalog'} file={isActive ? { menu: 'b16db', orders: '7b7cb', branches: '0eeb5' }[item.id] : DESIGN_NAV_ICONS[item.id]} /> : <HugeiconsIcon
+                  {catalogDesign && DESIGN_NAV_ICONS[item.id] && item.id !== 'payments' ? <DesignIcon file={DESIGN_NAV_ICONS[item.id]} /> : <HugeiconsIcon
                     icon={Icon}
                     size={20}
                     color={isActive ? 'var(--brand)' : 'currentColor'}
